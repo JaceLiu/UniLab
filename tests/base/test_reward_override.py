@@ -66,3 +66,31 @@ def test_reward_override_g1():
     assert env._cfg.reward_config.scales["tracking_lin_vel"] == 888.0
     assert env._cfg.reward_config.scales["alive"] == 20.0
     env.close()
+
+
+def test_reward_override_c3():
+    """Test C3 reward config override."""
+    ensure_registries()
+
+    from unilab.envs.locomotion.c3.joystick import C3RewardConfig
+
+    override_config = C3RewardConfig(
+        scales={"tracking_lin_vel": 777.0, "flat_orientation_l2": -9.0},
+        tracking_sigma=0.2,
+        base_height_target=0.51,
+        phase_frequency=1.7,
+    )
+
+    env = cast(
+        Any,
+        registry.make(
+            "C3JoystickFlat",
+            num_envs=1,
+            sim_backend="mujoco",
+            env_cfg_override={"reward_config": override_config},
+        ),
+    )
+
+    assert env._cfg.reward_config.scales["tracking_lin_vel"] == 777.0
+    assert env._cfg.reward_config.scales["flat_orientation_l2"] == -9.0
+    env.close()

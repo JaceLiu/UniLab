@@ -351,6 +351,60 @@ def test_go2_joystick_rough_motrix_registers_rough_env():
     assert registry._envs["Go2JoystickRough"].env_cls_dict["motrix"] is Go2JoystickRoughEnv
 
 
+def test_c3_joystick_flat_task_compose():
+    from hydra import compose, initialize_config_dir
+    from hydra.core.global_hydra import GlobalHydra
+
+    GlobalHydra.instance().clear()
+    with initialize_config_dir(config_dir=str(CONF_DIR / "ppo"), version_base="1.3"):
+        cfg = compose("config", overrides=["task=c3_joystick_flat/mujoco"])
+
+    assert cfg.training.task_name == "C3JoystickFlat"
+    assert cfg.training.sim_backend == "mujoco"
+    assert cfg.env.control_config.hip_action_scale == pytest.approx(0.125)
+    assert cfg.env.control_config.non_hip_action_scale == pytest.approx(0.25)
+    assert cfg.env.commands.vel_limit == [[-1.5, -1.0, -1.5], [1.5, 1.0, 1.5]]
+    assert cfg.reward.scales.flat_orientation_l2 == pytest.approx(-2.0)
+    assert cfg.reward.scales.feet_height_reward == pytest.approx(4.5)
+    assert cfg.reward.phase_frequency == pytest.approx(1.7)
+
+
+def test_c3_joystick_rough_uses_terrain_generator():
+    from unilab.assets import ASSETS_ROOT_PATH
+    from unilab.base.scene import SceneCfg, TerrainSceneCfg
+    from unilab.envs.locomotion.c3.rough import C3JoystickRoughCfg
+    from unilab.terrains import TerrainGeneratorCfg
+
+    cfg = C3JoystickRoughCfg()
+    assert isinstance(cfg.scene, SceneCfg)
+    assert isinstance(cfg.scene.terrain, TerrainSceneCfg)
+    assert cfg.scene.model_file.endswith("c3.xml")
+    assert cfg.scene.fragment_files == [
+        str(ASSETS_ROOT_PATH / "robots" / "c3" / "locomotion_task.xml")
+    ]
+    assert isinstance(cfg.scene.terrain.generator, TerrainGeneratorCfg)
+    assert cfg.scene.terrain.hfield_name == "terrain_hfield"
+    assert cfg.scene.terrain.geom_name == "floor"
+    assert len(cfg.scene.terrain.generator.sub_terrains) == 7
+
+
+def test_c3_joystick_rough_task_compose():
+    from hydra import compose, initialize_config_dir
+    from hydra.core.global_hydra import GlobalHydra
+
+    GlobalHydra.instance().clear()
+    with initialize_config_dir(config_dir=str(CONF_DIR / "ppo"), version_base="1.3"):
+        cfg = compose("config", overrides=["task=c3_joystick_rough/mujoco"])
+
+    assert cfg.training.task_name == "C3JoystickRough"
+    assert cfg.training.sim_backend == "mujoco"
+    assert cfg.env.commands.vel_limit == [[-2.0, -1.0, -1.75], [2.0, 1.0, 1.75]]
+    assert cfg.env.terrain_scan.enabled is True
+    assert cfg.reward.scales.flat_orientation_l2 == pytest.approx(-1.0)
+    assert cfg.reward.scales.feet_vel_penal == pytest.approx(-2.0)
+    assert cfg.reward.phase_frequency == pytest.approx(1.5)
+
+
 def test_offpolicy_g1_rough_terrain_task_overrides():
     from hydra import compose, initialize_config_dir
     from hydra.core.global_hydra import GlobalHydra
